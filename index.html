@@ -40,12 +40,20 @@
   .btn-donate { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.22); }
   .fineprint { font-size: 14px; color: #8c88b0; margin-bottom: 46px; }
   .fineprint a { color: #a8a4e0; }
+  .share-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 46px; flex-wrap: wrap; }
+  .mini { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.2); color: #d2cff0;
+    font-size: 14px; font-weight: 700; padding: 9px 18px; border-radius: 11px; text-decoration: none; cursor: pointer; }
+  .mini:hover { background: rgba(255,255,255,.12); }
   .demo { width: 100%; border-radius: 16px; box-shadow: 0 16px 50px rgba(0,0,0,.5);
     border: 1px solid rgba(255,255,255,.08); margin-bottom: 54px; }
   .features { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-bottom: 50px; }
   .feature { flex: 1 1 180px; max-width: 200px; }
   .feature h3 { font-size: 16px; color: #fff; margin-bottom: 6px; }
   .feature p { font-size: 14px; color: #a6a2c8; line-height: 1.5; }
+  .ficon { width: 54px; height: 54px; border-radius: 50%; background: rgba(123,118,230,.15);
+    border: 1px solid rgba(123,118,230,.4); color: #bcb8f5; display: flex; align-items: center;
+    justify-content: center; margin: 0 auto 14px; }
+  .ficon svg { width: 26px; height: 26px; }
   .how { font-size: 15px; color: #9c98c0; line-height: 1.6; max-width: 540px; margin: 0 auto 50px; }
   footer { font-size: 13px; color: #76729a; line-height: 1.8; }
   footer a { color: #a8a4e0; text-decoration: none; }
@@ -65,16 +73,29 @@
       <a class="btn btn-primary" href="https://github.com/PeskyKwan/midvox/releases/latest/download/Midvox-1.0.dmg">⬇&nbsp; Download for macOS</a>
       <a class="btn btn-donate" href="https://ko-fi.com/peskykwan">❤&nbsp; Buy me a coffee</a>
     </div>
-    <div class="fineprint">
-      Free &amp; open source · macOS 14.4+ · <a href="https://github.com/PeskyKwan/midvox">View on GitHub</a>
+    <div class="fineprint" style="margin-bottom: 16px;">
+      Free &amp; open source · macOS 14.4+
+    </div>
+    <div class="share-row">
+      <a class="mini" href="https://github.com/PeskyKwan/midvox">★ Star on GitHub</a>
+      <button class="mini" id="shareBtn" type="button">🔗 Share</button>
     </div>
 
     <img class="demo" src="docs/demo.gif" alt="Midvox: dialogue lifted, loud effects tamed">
 
     <div class="features">
-      <div class="feature"><h3>Boost dialogue</h3><p>Lifts the center channel where voices live, so you catch every line.</p></div>
-      <div class="feature"><h3>Tame effects</h3><p>Gently ducks loud explosions and music — no more reaching for the remote.</p></div>
-      <div class="feature"><h3>Any app, live</h3><p>Netflix, YouTube, Apple TV, VLC… it rebalances your Mac's whole sound.</p></div>
+      <div class="feature">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3v4l5-4h8a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1Z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></div>
+        <h3>Boost dialogue</h3><p>Lifts the center channel where voices live, so you catch every line.</p>
+      </div>
+      <div class="feature">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div>
+        <h3>Tame effects</h3><p>Gently ducks loud explosions and music — no more reaching for the remote.</p>
+      </div>
+      <div class="feature">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3>Any app, live</h3><p>Netflix, YouTube, Apple TV, VLC… it rebalances your Mac's whole sound.</p>
+      </div>
     </div>
 
     <p class="how">
@@ -87,5 +108,18 @@
       First launch: right-click Midvox → Open (it's not notarized by Apple).
     </footer>
   </div>
+<script>
+  var shareBtn = document.getElementById('shareBtn');
+  if (shareBtn) shareBtn.addEventListener('click', function () {
+    var url = 'https://peskykwan.github.io/midvox/';
+    if (navigator.share) {
+      navigator.share({ title: 'Midvox', text: 'Hear every word — boost movie dialogue on your Mac.', url: url });
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      shareBtn.textContent = '✓ Link copied';
+      setTimeout(function () { shareBtn.textContent = '🔗 Share'; }, 2000);
+    }
+  });
+</script>
 </body>
 </html>
