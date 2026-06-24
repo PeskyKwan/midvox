@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Midvox</string>
+    <key>CFBundleDisplayName</key>
+    <string>Midvox</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.midvox.app</string>
+    <key>CFBundleExecutable</key>
+    <string>Midvox</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+
+    <!-- App icon: AppIcon.icns is copied into Contents/Resources by build.sh. -->
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+
+    <!-- macOS 14.4 floor: the audio-tap permission gating lands here. -->
+    <key>LSMinimumSystemVersion</key>
+    <string>14.4</string>
+
+    <!-- Menu-bar-only app: no Dock icon, no main window. -->
+    <key>LSUIElement</key>
+    <true/>
+
+    <key>NSHighResolutionCapable</key>
+    <true/>
+
+    <!-- THE permission string for Core Audio process taps. This is the audio-
+         capture (NOT screen-recording) grant. Shown in the first-run prompt and
+         in System Settings > Privacy & Security > Audio. Must be present or the
+         app is denied the tap. -->
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Midvox reads your Mac's audio output so it can boost movie dialogue and tame loud effects in real time.</string>
+</dict>
+</plist>

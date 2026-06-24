@@ -1,0 +1,35 @@
+INSTALL MIDVOX
+================
+
+Boosts movie dialogue and tames loud effects on your Mac's speakers, live.
+Requires macOS 14.4 or newer.
+
+1. Open  Midvox-1.0.dmg  (double-click it).
+
+2. Drag the Midvox icon onto the Applications folder shortcut.
+
+3. Open your Applications folder and double-click Midvox.
+
+   FIRST LAUNCH ONLY — macOS will say it "can't verify the developer."
+   That's expected (the app isn't signed by Apple). To open it anyway:
+
+     - Right-click (or Control-click) Midvox  ->  Open  ->  Open.
+     - If you don't get an Open button, go to:
+         System Settings  ->  Privacy & Security
+       scroll down, and click "Open Anyway" next to the Midvox message.
+       Then double-click Midvox again.
+
+   You only do this once. After that it opens normally.
+
+4. macOS asks to allow Audio Recording  ->  click Allow.
+   (Midvox needs this to read your Mac's sound and rebalance it. It does
+    not record, save, or send your audio anywhere — it only processes it live.)
+
+5. Look in the menu bar (top-right) for the center-peak icon.
+   Click it  ->  Enable. Play a movie. Pick Gentle / Medium / Aggressive.
+
+If dialogue and lips drift out of sync, the menu shows a suggested number
+like "-34 ms" — set your movie player's Audio Delay to that. One time, per
+player.
+
+To quit: click the menu-bar icon -> Quit.

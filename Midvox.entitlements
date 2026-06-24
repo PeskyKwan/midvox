@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- App Sandbox is OFF. Core Audio process taps + aggregate devices are not
+         permitted inside the sandbox, so this app must run unsandboxed.
+         (The old screen-capture entitlement was removed: it's a sandbox-only key
+         and does nothing here, and screen recording is the wrong permission.) -->
+    <key>com.apple.security.app-sandbox</key>
+    <false/>
+</dict>
+</plist>

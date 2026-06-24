@@ -1,0 +1,10 @@
+# Swift Package Manager build output
+.build/
+
+# Built app + installer (regenerate with build.sh / make_dmg.sh)
+*.app/
+*.dmg
+.dmg_staging/
+
+# macOS cruft
+.DS_Store
