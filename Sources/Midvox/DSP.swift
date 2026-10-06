@@ -3,16 +3,19 @@
 // Signal flow (Mid = center = dialogue; Side = stereo width = effects/ambience):
 //   1. Encode  Mid=(L+R)/2, Side=(L-R)/2
 //   2. Dialogue: boost Mid (broadband) + a speech-presence EQ (~3 kHz) so voices
-//      cut through instead of just getting louder
-//   3. Effects:  small static Side cut + dynamic compression of loud Side peaks
+//      cut through instead of just getting louder, THEN a bass-protect low shelf
+//      (~110 Hz) that cancels the boost below speech range — center-panned kick
+//      drums / bass / LFE-ish rumble live in Mid too and must NOT get the boost
+//   3. Effects:  static Side cut + dynamic compression of loud Side peaks
 //   4. Decode   L=Mid+Side, R=Mid-Side
 //   5. Makeup gain (overall trim), then limiter + soft clip
 //
 // Tuning philosophy (from listening tests): lean on center boost + presence for
-// dialogue clarity; keep the static Side cut SMALL so the stereo image survives;
-// let the dynamic compressor duck effects only when they get loud. Boosting the
-// center lifts dialogue scenes without raising the loud-effects "ceiling", so the
-// overall master level is set by `makeupDB`, independent of the dialogue boost.
+// dialogue clarity; the dynamic compressor ducks effects when they get loud.
+// Gentle keeps the static Side cut small so the stereo image survives; Medium
+// and Aggressive trade image width for quieter backgrounds on purpose. Boosting
+// the center lifts dialogue scenes without raising the loud-effects "ceiling",
+// so the overall master level is set by `makeupDB`, independent of the boost.
 
 import Foundation
 import Accelerate
@@ -33,11 +36,11 @@ struct Preset {
         dialogueBoostDB: 5, presenceDB: 4, sideReductionDB: -2,
         thresholdDB: -26, ratio: 3, attackMS: 10, releaseMS: 350, makeupDB: 1, limiterDB: -1)
     static let medium = Preset(
-        dialogueBoostDB: 6, presenceDB: 5, sideReductionDB: -3,
-        thresholdDB: -24, ratio: 4, attackMS: 6, releaseMS: 300, makeupDB: 0.5, limiterDB: -1)
+        dialogueBoostDB: 6, presenceDB: 5, sideReductionDB: -6,
+        thresholdDB: -28, ratio: 6, attackMS: 6, releaseMS: 300, makeupDB: -1.5, limiterDB: -1)
     static let aggressive = Preset(
-        dialogueBoostDB: 10, presenceDB: 6, sideReductionDB: -4,
-        thresholdDB: -22, ratio: 6, attackMS: 4, releaseMS: 220, makeupDB: -2, limiterDB: -0.5)
+        dialogueBoostDB: 16, presenceDB: 6, sideReductionDB: -12,
+        thresholdDB: -32, ratio: 10, attackMS: 4, releaseMS: 220, makeupDB: -9, limiterDB: -0.5)
 }
 
 final class DSPEngine {
@@ -52,6 +55,8 @@ final class DSPEngine {
         var makeupLin:      Float
         var ceilingLin:     Float
         var b0: Float; var b1: Float; var b2: Float; var a1: Float; var a2: Float
+        // Bass-protect low shelf on Mid (cancels the dialogue boost below ~110 Hz).
+        var lsb0: Float; var lsb1: Float; var lsb2: Float; var lsa1: Float; var lsa2: Float
 
         init(_ p: Preset, sampleRate: Float) {
             midGain        = pow(10, p.dialogueBoostDB / 20)
@@ -74,6 +79,21 @@ final class DSPEngine {
             b2 = (1 - alpha * A) / a0
             a1 = (-2 * cosw)     / a0
             a2 = (1 - alpha / A) / a0
+
+            // Low shelf (RBJ, S = 1): gain = -dialogueBoostDB at ~110 Hz, so
+            // center-panned kick/bass ends up back at roughly original level
+            // while speech (fundamentals mostly above ~120 Hz) keeps the boost.
+            let sA    = pow(10, -p.dialogueBoostDB / 40)
+            let sw0   = 2 * Float.pi * 110 / max(8000, sampleRate)
+            let sCos  = cos(sw0)
+            let sAlpha = sin(sw0) / 2 * sqrt(2)
+            let sBeta  = 2 * sqrt(sA) * sAlpha
+            let sa0    = (sA + 1) + (sA - 1) * sCos + sBeta
+            lsb0 =  sA * ((sA + 1) - (sA - 1) * sCos + sBeta) / sa0
+            lsb1 =  2 * sA * ((sA - 1) - (sA + 1) * sCos)     / sa0
+            lsb2 =  sA * ((sA + 1) - (sA - 1) * sCos - sBeta) / sa0
+            lsa1 = -2 * ((sA - 1) + (sA + 1) * sCos)          / sa0
+            lsa2 = ((sA + 1) + (sA - 1) * sCos - sBeta)       / sa0
         }
     }
 
@@ -81,6 +101,7 @@ final class DSPEngine {
 
     private var compEnvelope: Float = 1
     private var bx1: Float = 0, bx2: Float = 0, by1: Float = 0, by2: Float = 0
+    private var lx1: Float = 0, lx2: Float = 0, ly1: Float = 0, ly2: Float = 0
     private(set) var grDB: Float = 0   // total Side (effects) reduction, dB (<= 0)
 
     private let sampleRate: Float
@@ -118,6 +139,15 @@ final class DSPEngine {
         let c  = coeffs.withLock { $0 }
         let nL = vDSP_Length(n)
 
+        // Safety: a single NaN/Inf input sample (device glitch, app bug) would
+        // otherwise live forever in the biquad feedback state and brick the
+        // audio until restart. Reset filter state if it went non-finite.
+        if !(by1.isFinite && ly1.isFinite && compEnvelope.isFinite) {
+            bx1 = 0; bx2 = 0; by1 = 0; by2 = 0
+            lx1 = 0; lx2 = 0; ly1 = 0; ly2 = 0
+            compEnvelope = 1
+        }
+
         let dt   = Float(n) / sampleRate
         let cAtk = expf(-dt / c.compAttackSec)
         let cRel = expf(-dt / c.compReleaseSec)
@@ -146,6 +176,17 @@ final class DSPEngine {
             mid[i] = y
         }
         bx1 = x1; bx2 = x2; by1 = y1; by2 = y2
+
+        // 3b. Bass protect: shelf the boost back out below ~110 Hz so
+        // center-panned kick drums / bass don't get the dialogue boost.
+        var kx1 = lx1, kx2 = lx2, ky1 = ly1, ky2 = ly2
+        for i in 0 ..< n {
+            let x = mid[i]
+            let y = c.lsb0 * x + c.lsb1 * kx1 + c.lsb2 * kx2 - c.lsa1 * ky1 - c.lsa2 * ky2
+            kx2 = kx1; kx1 = x; ky2 = ky1; ky1 = y
+            mid[i] = y
+        }
+        lx1 = kx1; lx2 = kx2; ly1 = ky1; ly2 = ky2
 
         // 4. Effects: small static Side cut, then compress loud Side peaks.
         var sGain = c.sideGain

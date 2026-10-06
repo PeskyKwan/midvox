@@ -25,6 +25,18 @@ final class MenuBarApp: NSObject, NSApplicationDelegate {
         audioEngine.onLatencyMeasured = { [weak self] ms in
             DispatchQueue.main.async { self?.updateLatency(ms) }
         }
+        // Engine died and couldn't restart (e.g. after output-device change):
+        // reset the menu to the "off" state so it doesn't lie to the user.
+        audioEngine.onUnexpectedStop = { [weak self] error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.setToggleTitle("▶  Enable")
+                self.statusItem.button?.image = Self.centerPeakImage(active: false)
+                self.statusItem.menu?.item(withTag: Tag.meter)?.title = "Effects:  —"
+                self.statusItem.menu?.item(withTag: Tag.sync)?.title  = "Lip-sync:  —"
+                self.showError(error)
+            }
+        }
     }
 
     private func buildStatusItem() {

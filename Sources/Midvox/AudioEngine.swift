@@ -63,6 +63,12 @@ final class AudioRingBuffer {
 
     /// Consumer: read `count` interleaved floats; pads with silence on underflow.
     func read(_ dst: UnsafeMutablePointer<Float>, count: Int) {
+        // Fully drained (e.g. playback paused, then resumed): drop back to
+        // unprimed so the cushion is rebuilt instead of crackling on resume.
+        if primed && (writeIndex - readIndex) == 0 {
+            primed = false
+        }
+
         // Wait until we have a cushion before starting, to avoid constant underflow.
         if !primed {
             if (writeIndex - readIndex) >= primeFloats {
@@ -94,6 +100,9 @@ final class AudioEngine: NSObject {
 
     var onMeterUpdate: ((Float) -> Void)?
     var onLatencyMeasured: ((Double) -> Void)?
+    /// Called (on main) if the engine stops and can't recover, e.g. after an
+    /// output-device change where the restart failed. UI should reset to "off".
+    var onUnexpectedStop: ((Error) -> Void)?
     private(set) var latencyMS: Double = 0
     private(set) var isRunning = false
 
@@ -118,6 +127,7 @@ final class AudioEngine: NSObject {
 
     private static let maxFrames = 8192
     private var meterTimer: Timer?
+    private var configObserver: NSObjectProtocol?
 
     // MARK: Public
 
@@ -229,16 +239,41 @@ final class AudioEngine: NSObject {
 
         isRunning = true
 
+        // Output device changed (headphones plugged in, AirPods, etc.): the
+        // playback engine's config is torn down by the system — restart both
+        // ends so audio keeps flowing instead of going silent.
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { [weak self] _ in
+            self?.handleConfigurationChange()
+        }
+
         latencyMS = sampleRate > 0 ? (Double(Int(sampleRate * 0.04)) / sampleRate * 1000.0 + 10.0) : 50
         onLatencyMeasured?(latencyMS)
 
-        meterTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 12, repeats: true) { [weak self] _ in
+        // .common mode: the meter lives in the status-bar menu, which is only
+        // visible during menu tracking — default-mode timers don't fire then.
+        let timer = Timer(timeInterval: 1.0 / 12, repeats: true) { [weak self] _ in
             guard let self else { return }
             self.onMeterUpdate?(self.dsp.grDB)
         }
+        RunLoop.main.add(timer, forMode: .common)
+        meterTimer = timer
+    }
+
+    private func handleConfigurationChange() {
+        guard isRunning else { return }
+        stop()
+        do { try start() }
+        catch { onUnexpectedStop?(error) }
     }
 
     func stop() {
+        if let observer = configObserver {
+            NotificationCenter.default.removeObserver(observer)
+            configObserver = nil
+        }
+
         meterTimer?.invalidate()
         meterTimer = nil
 
